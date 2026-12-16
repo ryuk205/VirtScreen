@@ -16,16 +16,26 @@ import asyncio
 # https://github.com/Ultimaker/Cura/pull/131#issuecomment-176088664
 import ctypes
 from ctypes.util import find_library
-ctypes.CDLL(find_library('GL'), ctypes.RTLD_GLOBAL)
+_gl_lib = find_library('GL')
+if _gl_lib:
+    ctypes.CDLL(_gl_lib, ctypes.RTLD_GLOBAL)
 
 from PyQt5.QtWidgets import QApplication
 from PyQt5.QtQml import qmlRegisterType, QQmlApplicationEngine
 from PyQt5.QtGui import QIcon
 from PyQt5.QtCore import Qt, QUrl
-from quamash import QEventLoop
+
+try:
+    from qasync import QEventLoop
+except ImportError:
+    try:
+        from quamash import QEventLoop
+    except ImportError:
+        QEventLoop = None
 
 from .display import DisplayProperty
 from .xrandr import XRandR
+from .wayland import WaylandDisplay, is_wayland_session
 from .qt_backend import Backend, Cursor, Network
 from .path import HOME_PATH, ICON_PATH, MAIN_QML_PATH, CONFIG_PATH, LOGGING_PATH
 
@@ -69,11 +79,16 @@ def main() -> None:
         help='Portrait mode. Width and height of the screen are swapped')
     parser.add_argument('--hidpi', action='store_true',
         help='HiDPI mode. Width and height are doubled')
+    backend_group = parser.add_mutually_exclusive_group()
+    backend_group.add_argument('--x11', action='store_true',
+        help='Force X11 (XRandR + x11vnc) backend')
+    backend_group.add_argument('--wayland', action='store_true',
+        help='Force Wayland (wlr-randr/kscreen-doctor/gnome-randr + wayvnc) backend')
     parser.add_argument('--log', type=str,
         help='Python logging level, For example, --log=INFO.\n'
              'Only used for reporting bugs and debugging')
     # Add signal handler
-    def on_exit(self, signum=None, frame=None):
+    def on_exit(signum=None, frame=None):
         sys.exit(0)
     for sig in [signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT]:
         signal.signal(sig, on_exit)
@@ -88,11 +103,20 @@ def main() -> None:
     error('Program should not reach here.')
     sys.exit(1)
 
-def check_env(args: argparse.Namespace, msg: Callable[[str], None]) -> None:
-    """Check environments and arguments before start. This also enable logging"""
-    if os.environ.get('XDG_SESSION_TYPE', '').lower() == 'wayland':
-        msg("Currently Wayland is not supported")
-        sys.exit(1)
+def _resolve_wayland(args: dict) -> bool:
+    if args.get('wayland'):
+        return True
+    if args.get('x11'):
+        return False
+    return is_wayland_session()
+
+
+def check_env(args: dict, msg: Callable[[str], None]) -> bool:
+    """Check environments and arguments before start. This also enables logging.
+
+    Returns True if Wayland backend should be used, False for X11.
+    """
+    use_wayland = _resolve_wayland(args)
     # Check ~/.config/virtscreen
     if not HOME_PATH: # This is set in path.py
         msg("Cannot detect home directory.")
@@ -100,13 +124,18 @@ def check_env(args: argparse.Namespace, msg: Callable[[str], None]) -> None:
     if not os.path.exists(HOME_PATH):
         try:
             os.makedirs(HOME_PATH)
-        except:
+        except OSError:
             msg("Cannot create ~/.config/virtscreen")
             sys.exit(1)
-    # Check x11vnc
-    if not shutil.which('x11vnc'):
-        msg("x11vnc is not installed.")
-        sys.exit(1)
+    # Check VNC server binary
+    if use_wayland:
+        if not shutil.which('wayvnc'):
+            msg("wayvnc is not installed. Install wayvnc for Wayland support.")
+            sys.exit(1)
+    else:
+        if not shutil.which('x11vnc'):
+            msg("x11vnc is not installed.")
+            sys.exit(1)
     # Enable logging
     if args['log'] is None:
         args['log'] = 'WARNING'
@@ -127,18 +156,23 @@ def check_env(args: argparse.Namespace, msg: Callable[[str], None]) -> None:
     logging.info('logging enabled')
     del args['log']
     logging.info(f'{args}')
-    # Check if xrandr is correctly parsed.
+    # Check if display backend is correctly parsed.
     try:
-        test = XRandR()
+        if use_wayland:
+            WaylandDisplay()
+        else:
+            XRandR()
     except RuntimeError as e:
         msg(str(e))
         sys.exit(1)
+    return use_wayland
 
-def main_gui(args: argparse.Namespace):
+def main_gui(args: dict):
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling)
     app = QApplication(sys.argv)
-    loop = QEventLoop(app)
-    asyncio.set_event_loop(loop)
+    if QEventLoop is not None:
+        loop = QEventLoop(app)
+        asyncio.set_event_loop(loop)
 
     # Check environment first
     from PyQt5.QtWidgets import QMessageBox, QSystemTrayIcon
@@ -153,8 +187,7 @@ def main_gui(args: argparse.Namespace):
     app.setWindowIcon(QIcon(ICON_PATH))
     os.environ["QT_QUICK_CONTROLS_STYLE"] = "Material"
 
-    # Register the Python type.  Its URI is 'People', it's v1.0 and the type
-    # will be called 'Person' in QML.
+    # Register the Python type.
     qmlRegisterType(DisplayProperty, 'VirtScreen.DisplayProperty', 1, 0, 'DisplayProperty')
     qmlRegisterType(Backend, 'VirtScreen.Backend', 1, 0, 'Backend')
     qmlRegisterType(Cursor, 'VirtScreen.Cursor', 1, 0, 'Cursor')
@@ -167,20 +200,19 @@ def main_gui(args: argparse.Namespace):
         dialog("Failed to load QML")
         sys.exit(1)
     sys.exit(app.exec_())
-    with loop:
-        loop.run_forever()
 
-def main_cli(args: argparse.Namespace):
-    loop = asyncio.get_event_loop()
+def main_cli(args: dict):
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
     # Check the environment
-    check_env(args, print)
+    use_wayland = check_env(args, print)
     if not os.path.exists(CONFIG_PATH):
         error("Configuration file does not exist.\n"
               "Configure a virtual screen using GUI first.")
         sys.exit(1)
     # By instantiating the backend, additional verifications of config
     # file will be done.
-    backend = Backend(logger=print)
+    backend = Backend(logger=print, use_wayland=use_wayland)
     # Get settings
     with open(CONFIG_PATH, 'r') as f:
         config = json.load(f)

@@ -1,5 +1,5 @@
 {
-    "version": "0.3.1",
+    "version": "0.4.0",
     "x11vncOptions": {
         "-ncache": {
             "value": "-ncache",
@@ -18,6 +18,24 @@
         }
     },
     "displaySettingApps": {
+        "cinnamon": {
+            "value": "cinnamon",
+            "name": "Cinnamon",
+            "args": "cinnamon-settings display",
+            "XDG_CURRENT_DESKTOP": ["x-cinnamon", "cinnamon"]
+        },
+        "xfce": {
+            "value": "xfce",
+            "name": "XFCE",
+            "args": "xfce4-display-settings",
+            "XDG_CURRENT_DESKTOP": ["xfce"]
+        },
+        "mate": {
+            "value": "mate",
+            "name": "MATE",
+            "args": "mate-display-properties",
+            "XDG_CURRENT_DESKTOP": ["mate"]
+        },
         "gnome": {
             "value": "gnome",
             "name": "GNOME",
