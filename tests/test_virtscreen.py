@@ -92,7 +92,7 @@ class TestXRandR(unittest.TestCase):
             xr.delete_virtual_screen()
             self.assertTrue(any("--delmode VIRTUAL1 1368x1024_virt" in c for c in commands))
 
-    def test_crtc_failure_falls_back_to_setmonitor(self):
+    def test_crtc_failure_raises_helpful_error(self):
         commands = []
 
         def fake_run(self_obj, arg, input=None, check=False):
@@ -105,7 +105,7 @@ class TestXRandR(unittest.TestCase):
 
         def fake_check_output(self_obj, arg):
             commands.append(arg)
-            if "--output DP-1-1 --mode" in arg or "--output HDMI-1 --mode" in arg:
+            if "--output HDMI-1 --mode" in arg:
                 raise subprocess.CalledProcessError(1, arg, output=b"xrandr: Configure crtc 2 failed")
             return ""
 
@@ -114,13 +114,10 @@ class TestXRandR(unittest.TestCase):
              patch("virtscreen.xrandr.time.sleep"):
             xr = XRandR()
             xr.virt_name = "HDMI-1"
-            xr.create_virtual_screen(1368, 1024, portrait=False, hidpi=False, pos="right")
-            self.assertTrue(any("--fb 3288x1080" in c for c in commands))
-            self.assertTrue(any("--setmonitor VirtScreen_HDMI-1 1368/" in c for c in commands))
-            virt = xr.get_virtual_screen()
-            self.assertEqual((virt.width, virt.height, virt.x_offset, virt.y_offset), (1368, 1024, 1920, 0))
-            xr.delete_virtual_screen()
-            self.assertTrue(any("--delmonitor VirtScreen_HDMI-1" in c for c in commands))
+            with self.assertRaises(RuntimeError) as ctx:
+                xr.create_virtual_screen(1368, 1024, portrait=False, hidpi=False, pos="right")
+            self.assertIn("Cannot enable disconnected output", str(ctx.exception))
+            self.assertTrue(any("--delmode HDMI-1 1368x1024_virt" in c for c in commands))
 
 
 class TestWaylandDisplay(unittest.TestCase):

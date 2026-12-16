@@ -169,13 +169,14 @@ class XRandR(SubprocessWrapper):
         except subprocess.CalledProcessError as e:
             err_text = e.output.decode('utf-8', errors='replace') if isinstance(e.output, bytes) else str(e.output or '')
             if "Configure crtc" in err_text or "cannot find crtc" in err_text.lower():
-                logging.warning("CRTC configuration failed on disconnected output; falling back to XRandR --setmonitor")
-                # Clean up any mode we added on the disconnected output
                 if self.virt and self.mode_name:
                     self.run(f"xrandr --delmode {self.virt.name} {self.mode_name}")
-                self._create_virtual_monitor_fallback(target_w, target_h, pos)
-            else:
-                raise
+                raise RuntimeError(
+                    f"Cannot enable disconnected output '{self.virt.name}' ({err_text.strip()}).\n"
+                    "On hybrid NVIDIA/Intel (modesetting) X11 systems, disconnected physical ports "
+                    "cannot be driven without a physical HDMI/DP dummy plug or switching to Wayland."
+                )
+            raise
 
     def delete_virtual_screen(self) -> None:
         if self._virtual_monitor_name is not None:

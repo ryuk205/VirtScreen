@@ -22,7 +22,7 @@
         },
         "-multiptr": {
             "available": null,
-            "enabled": true,
+            "enabled": false,
             "arg": null
         },
         "-repeat":  {
