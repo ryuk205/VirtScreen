@@ -26,6 +26,7 @@ class XRandR(SubprocessWrapper):
         self.virt_name: str = ''
         self.virt_idx: Optional[int] = None
         self.primary_idx: Optional[int] = None
+        self._virtual_monitor_name: Optional[str] = None
         # Primary display
         self._update_screens()
 
@@ -104,30 +105,88 @@ class XRandR(SubprocessWrapper):
         self._update_screens()
         return self.primary
 
+    def _compute_fb_and_offset(self, width: int, height: int, pos: str) -> tuple[int, int, int, int]:
+        """Compute virtual monitor (x, y) and total root framebuffer (fb_w, fb_h)."""
+        p = self.primary
+        if pos in ("", "right"):
+            vx, vy = p.x_offset + p.width, p.y_offset
+        elif pos == "left":
+            vx, vy = 0, p.y_offset
+        elif pos == "above":
+            vx, vy = p.x_offset, 0
+        elif pos == "below":
+            vx, vy = p.x_offset, p.y_offset + p.height
+        else:
+            raise RuntimeError("Incorrect position option selected.")
+        fb_w = max(p.x_offset + p.width, vx + width)
+        fb_h = max(p.y_offset + p.height, vy + height)
+        return vx, vy, fb_w, fb_h
+
+    def _create_virtual_monitor_fallback(self, width: int, height: int, pos: str) -> None:
+        """Fallback using XRandR 1.5 --fb + --setmonitor when CRTCs cannot be driven."""
+        vx, vy, fb_w, fb_h = self._compute_fb_and_offset(width, height, pos)
+        mon_name = f"VirtScreen_{self.virt.name}"
+        mm_w = max(1, int(width * 25.4 / 96))
+        mm_h = max(1, int(height * 25.4 / 96))
+        self.check_output(f"xrandr --fb {fb_w}x{fb_h}")
+        self.check_output(f"xrandr --setmonitor {mon_name} {width}/{mm_w}x{height}/{mm_h}+{vx}+{vy} none")
+        self._virtual_monitor_name = mon_name
+        self.virt.width = width
+        self.virt.height = height
+        self.virt.x_offset = vx
+        self.virt.y_offset = vy
+        self.virt.active = True
+        atexit.register(self.delete_virtual_screen)
+
     def get_virtual_screen(self) -> Display:
+        if self._virtual_monitor_name is not None and self.virt is not None:
+            return self.virt
         self._update_screens()
         return self.virt
 
     def create_virtual_screen(self, width, height, portrait=False, hidpi=False, pos='') -> None:
         self._update_screens()
         logging.info(f"creating: {self.virt}")
-        self._add_screen_mode(width, height, portrait, hidpi)
-        arg_pos = ['left', 'right', 'above', 'below']
-        xrandr_pos = ['--left-of', '--right-of', '--above', '--below']
-        if pos and pos in arg_pos:
-            # convert pos for xrandr
-            pos = xrandr_pos[arg_pos.index(pos)]
-            pos += ' ' + self.primary.name
-        elif not pos:
-            pos = '--preferred'
-        else:
-            raise RuntimeError("Incorrect position option selected.")
-        self.check_output(f"xrandr --output {self.virt.name} --mode {self.mode_name}")
-        time.sleep(1)
-        self.check_output(f"xrandr --output {self.virt.name} {pos}")
-        self._update_screens()
+        target_w = height if portrait else width
+        target_h = width if portrait else height
+        if hidpi:
+            target_w *= 2
+            target_h *= 2
+        try:
+            self._add_screen_mode(width, height, portrait, hidpi)
+            arg_pos = ['left', 'right', 'above', 'below']
+            xrandr_pos = ['--left-of', '--right-of', '--above', '--below']
+            if pos and pos in arg_pos:
+                pos_arg = xrandr_pos[arg_pos.index(pos)] + ' ' + self.primary.name
+            elif not pos:
+                pos_arg = '--preferred'
+            else:
+                raise RuntimeError("Incorrect position option selected.")
+            self.check_output(f"xrandr --output {self.virt.name} --mode {self.mode_name}")
+            time.sleep(1)
+            self.check_output(f"xrandr --output {self.virt.name} {pos_arg}")
+            self._update_screens()
+        except subprocess.CalledProcessError as e:
+            err_text = e.output.decode('utf-8', errors='replace') if isinstance(e.output, bytes) else str(e.output or '')
+            if "Configure crtc" in err_text or "cannot find crtc" in err_text.lower():
+                logging.warning("CRTC configuration failed on disconnected output; falling back to XRandR --setmonitor")
+                # Clean up any mode we added on the disconnected output
+                if self.virt and self.mode_name:
+                    self.run(f"xrandr --delmode {self.virt.name} {self.mode_name}")
+                self._create_virtual_monitor_fallback(target_w, target_h, pos)
+            else:
+                raise
 
     def delete_virtual_screen(self) -> None:
+        if self._virtual_monitor_name is not None:
+            mon_name = self._virtual_monitor_name
+            self._virtual_monitor_name = None
+            self.run(f"xrandr --delmonitor {mon_name}")
+            if self.primary is not None:
+                self.run(f"xrandr --fb {self.primary.width}x{self.primary.height}")
+            atexit.unregister(self.delete_virtual_screen)
+            self._update_screens()
+            return
         self._update_screens()
         try:
             self.virt.name
