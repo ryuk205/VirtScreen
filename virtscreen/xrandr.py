@@ -1,10 +1,11 @@
 """XRandr parser"""
 
 import re
+import time
 import atexit
 import subprocess
 import logging
-from typing import List
+from typing import List, Optional
 
 from .display import Display
 from .process import SubprocessWrapper
@@ -18,13 +19,13 @@ class XRandR(SubprocessWrapper):
 
     def __init__(self):
         super(XRandR, self).__init__()
-        self.mode_name: str
+        self.mode_name: str = ''
         self.screens: List[Display] = []
-        self.virt: Display() = None
-        self.primary: Display() = None
+        self.virt: Optional[Display] = None
+        self.primary: Optional[Display] = None
         self.virt_name: str = ''
-        self.virt_idx: int = None
-        self.primary_idx: int = None
+        self.virt_idx: Optional[int] = None
+        self.primary_idx: Optional[int] = None
         # Primary display
         self._update_screens()
 
@@ -122,7 +123,7 @@ class XRandR(SubprocessWrapper):
         else:
             raise RuntimeError("Incorrect position option selected.")
         self.check_output(f"xrandr --output {self.virt.name} --mode {self.mode_name}")
-        self.check_output("sleep 5")
+        time.sleep(1)
         self.check_output(f"xrandr --output {self.virt.name} {pos}")
         self._update_screens()
 
