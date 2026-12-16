@@ -79,14 +79,14 @@ virtscreen --x11 --below --hidpi
 ### Linux Mint 22.3 (X11) / Ubuntu 24.04+
 ```bash
 sudo apt-get update
-sudo apt-get install -y python3-pyqt5 python3-pyqt5.qtquick qml-module-qtquick-controls2 qml-module-qtquick-dialogs x11vnc x11-xserver-utils
+sudo apt-get install -y python3-pyqt5 python3-pyqt5.qtquick qml-module-qtquick-controls2 qml-module-qtquick-dialogs qml-module-qt-labs-platform x11vnc x11-xserver-utils
 pip install --break-system-packages git+https://github.com/ryuk205/VirtScreen.git
 ```
 
 ### Linux Mint 27+ / Wayland
 ```bash
 sudo apt-get update
-sudo apt-get install -y python3-pyqt5 python3-pyqt5.qtquick qml-module-qtquick-controls2 qml-module-qtquick-dialogs wayvnc wlr-randr
+sudo apt-get install -y python3-pyqt5 python3-pyqt5.qtquick qml-module-qtquick-controls2 qml-module-qtquick-dialogs qml-module-qt-labs-platform wayvnc wlr-randr
 pip install --break-system-packages git+https://github.com/ryuk205/VirtScreen.git
 ```
 *(Use `kscreen-doctor` on KDE Plasma or `gnome-randr` on GNOME/Cinnamon Wayland instead of `wlr-randr`.)*

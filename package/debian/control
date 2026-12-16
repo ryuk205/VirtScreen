@@ -10,7 +10,7 @@ X-Python3-Version: >= 3.5
 Package: virtscreen
 Architecture: all
 Multi-Arch: foreign
-Depends: ${misc:Depends}, python3-pyqt5, python3-pyqt5.qtquick, qml-module-qtquick-controls2, qml-module-qtquick-dialogs, x11vnc | wayvnc
+Depends: ${misc:Depends}, python3-pyqt5, python3-pyqt5.qtquick, qml-module-qtquick2, qml-module-qtquick-controls2, qml-module-qtquick-dialogs, qml-module-qtquick-layouts, qml-module-qtquick-window2, qml-module-qt-labs-platform, x11vnc | wayvnc
 Description: Make your iPad/tablet/computer as a secondary monitor on Linux
  VirtScreen is an easy-to-use Linux GUI app that creates a virtual 
  secondary screen and shares it through VNC.
