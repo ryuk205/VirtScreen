@@ -1,6 +1,6 @@
 #!/bin/bash
 
-PKGVER=0.4.1
+PKGVER=0.4.2
 # Required for debmake
 DEBEMAIL="k.bumsik@gmail.com"
 DEBFULLNAME="Bumsik Kim"

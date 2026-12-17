@@ -135,7 +135,7 @@ ApplicationWindow {
         y: parent.height / 2 - height
         BusyIndicator {
             anchors.fill: parent
-            running: true
+            running: busyDialog.visible
         }
         background: Rectangle {
             color: "transparent"

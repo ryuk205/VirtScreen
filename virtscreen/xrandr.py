@@ -179,22 +179,19 @@ class XRandR(SubprocessWrapper):
             raise
 
     def delete_virtual_screen(self) -> None:
-        if self._virtual_monitor_name is not None:
-            mon_name = self._virtual_monitor_name
-            self._virtual_monitor_name = None
-            self.run(f"xrandr --delmonitor {mon_name}")
-            if self.primary is not None:
-                self.run(f"xrandr --fb {self.primary.width}x{self.primary.height}")
+        if not self.virt_name or not getattr(self, 'mode_name', ''):
             atexit.unregister(self.delete_virtual_screen)
-            self._update_screens()
             return
-        self._update_screens()
         try:
-            self.virt.name
-            self.mode_name
-        except AttributeError:
-            return
-        self.run(f"xrandr --output {self.virt.name} --off")
-        self.run(f"xrandr --delmode {self.virt.name} {self.mode_name}")
-        atexit.unregister(self.delete_virtual_screen)
-        self._update_screens()
+            self._update_screens()
+            if self.virt is not None:
+                self.run(f"xrandr --output {self.virt.name} --off")
+                self.run(f"xrandr --delmode {self.virt.name} {self.mode_name}")
+        except RuntimeError:
+            pass
+        finally:
+            atexit.unregister(self.delete_virtual_screen)
+        try:
+            self._update_screens()
+        except RuntimeError:
+            pass
