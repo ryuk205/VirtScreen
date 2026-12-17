@@ -213,6 +213,7 @@ setup(
         # 'Funding': 'https://donate.pypi.org',
         # 'Say Thanks!': 'http://saythanks.io/to/example',
         'Source': 'https://github.com/kbumsik/VirtScreen',
+        'Fork Repository': 'https://github.com/ryuk205/VirtScreen',
         'Author Homepage': 'https://kbumsik.io',
     },
     python_requires='>=3.6',

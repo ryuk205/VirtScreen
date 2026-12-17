@@ -172,6 +172,11 @@ ApplicationWindow {
             }
             Text {
                 font { pixelSize: 14 }
+                text: "- <a href='https://github.com/ryuk205/VirtScreen'>Fork Repository (ryuk205)</a>"
+                onLinkActivated: Qt.openUrlExternally(link)
+            }
+            Text {
+                font { pixelSize: 14 }
                 text: "- <a href='https://github.com/kbumsik/VirtScreen/issues'>Issues & Bug Report</a>"
                 onLinkActivated: Qt.openUrlExternally(link)
             }
