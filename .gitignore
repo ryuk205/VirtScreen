@@ -10,6 +10,7 @@
 
 # files & folders for development use
 debug
+task.md
 
 # Archive file
 *.tar.gz

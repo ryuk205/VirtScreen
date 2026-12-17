@@ -1,5 +1,5 @@
 {
-    "version": "0.4.1",
+    "version": "0.4.2",
     "x11vncVersion": "0.9.15",
     "theme_color": 8,
     "virt": {
@@ -26,6 +26,11 @@
             "arg": null
         },
         "-repeat":  {
+            "available": null,
+            "enabled": true,
+            "arg": null
+        },
+        "-noxdamage": {
             "available": null,
             "enabled": true,
             "arg": null

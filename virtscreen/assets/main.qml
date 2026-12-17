@@ -65,16 +65,26 @@ Item {
     // Timer object and function
     Timer {
         id: timer
+        property var _pendingCb: null
         function setTimeout(cb, delayTime) {
             if (timer.running) {
                 console.log('Timer is already running!');
             }
+            if (_pendingCb) {
+                timer.triggered.disconnect(_pendingCb);
+                _pendingCb = null;
+            }
+            _pendingCb = function() {
+                var fn = _pendingCb;
+                _pendingCb = null;
+                if (fn) {
+                    timer.triggered.disconnect(fn);
+                }
+                cb();
+            };
             timer.interval = delayTime;
             timer.repeat = false;
-            timer.triggered.connect(cb);
-            timer.triggered.connect(function() {
-                timer.triggered.disconnect(cb);
-            });
+            timer.triggered.connect(_pendingCb);
             timer.start();
         }
     }

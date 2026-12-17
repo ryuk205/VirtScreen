@@ -346,12 +346,15 @@ class Backend(QObject):
 
     @pyqtSlot()
     def stopVNC(self, force=False):
+        vnc_server = getattr(self, 'vncServer', None)
         if force:
-            # Usually called from atexit().
-            self.vncServer.close()
-            time.sleep(3)  # Make sure X11VNC shutdown before execute next atexit().
+            if vnc_server is not None:
+                vnc_server.close()
+            self._vncState = self.VNCState.OFF
+            return
         if self._vncState in (self.VNCState.WAITING, self.VNCState.CONNECTED):
-            self.vncServer.close()
+            if vnc_server is not None:
+                vnc_server.close()
         else:
             self.promptError("stopVNC called while it is not running")
 
@@ -363,6 +366,14 @@ class Backend(QObject):
     @pyqtSlot()
     def quitProgram(self):
         self.blockSignals(True)  # This will prevent invoking auto-restart or etc.
+        if self._vncState in (self.VNCState.WAITING, self.VNCState.CONNECTED):
+            self.stopVNC(force=True)
+        if self._virtScreenCreated:
+            try:
+                self.xrandr.delete_virtual_screen()
+            except RuntimeError:
+                pass
+            self._virtScreenCreated = False
         QApplication.instance().quit()
 
 

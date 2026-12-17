@@ -1,5 +1,5 @@
 {
-    "version": "0.4.1",
+    "version": "0.4.2",
     "x11vncOptions": {
         "-ncache": {
             "value": "-ncache",
@@ -15,6 +15,11 @@
             "value": "-repeat",
             "description": "Keyboard auto repeating",
             "long_description": "Enables X server key auto repeat"
+        },
+        "-noxdamage": {
+            "value": "-noxdamage",
+            "description": "Disable XDAMAGE",
+            "long_description": "Recommended on composited desktops (Cinnamon/GNOME) to avoid XDAMAGE misses"
         }
     },
     "displaySettingApps": {

@@ -121,6 +121,9 @@ class AsyncSubprocess:
         def on_finished(exit_code, _exit_status):
             if self.logfile is not None:
                 self.logfile.close()
+                self.logfile = None
+            self._qprocess = None
+            proc.deleteLater()
             logging.info(f"QProcess ended, status {exit_code}")
             self.ended(exit_code)
 
@@ -159,9 +162,14 @@ class AsyncSubprocess:
     def close(self):
         """Kill a spawned process."""
         if self._qprocess is not None:
-            self._qprocess.terminate()
-            if not self._qprocess.waitForFinished(2000):
-                self._qprocess.kill()
+            proc = self._qprocess
+            self._qprocess = None
+            from PyQt5.QtCore import QProcess
+            if proc.state() != QProcess.NotRunning:
+                proc.terminate()
+                if not proc.waitForFinished(2000):
+                    proc.kill()
+                    proc.waitForFinished(1000)
             return
         if self.transport is not None:
             self.transport.send_signal(signal.SIGINT)

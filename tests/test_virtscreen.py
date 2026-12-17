@@ -183,6 +183,8 @@ class TestBackendAndNetwork(unittest.TestCase):
                 with open(cfg, "r", encoding="utf-8") as f:
                     loaded = json.load(f)
                 self.assertEqual(loaded["displaySettingApp"], "cinnamon")
+                self.assertTrue(loaded["x11vncOptions"]["-noxdamage"]["enabled"])
+                backend.stopVNC(force=True)
                 backend.createVNCPassword("secret123")
                 self.assertTrue(backend.vncUsePassword)
                 self.assertTrue(os.path.isfile(wcfg))
